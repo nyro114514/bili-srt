@@ -1,0 +1,1402 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>B站字幕批量下载</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --surface: #ffffff;
+    --surface-2: #f7f9fc;
+    --surface-3: #eef3f9;
+    --text: #111827;
+    --text-2: #374151;
+    --muted: #6b7280;
+    --border: #e5e7eb;
+    --border-strong: #d1d5db;
+    --blue: #00aeec;
+    --blue-strong: #0089c2;
+    --blue-soft: rgba(0, 174, 236, 0.09);
+    --pink: #fb7299;
+    --pink-strong: #e95680;
+    --pink-soft: rgba(251, 114, 153, 0.12);
+    --purple: #7c5cff;
+    --purple-soft: rgba(124, 92, 255, 0.1);
+    --green: #0f9f6e;
+    --green-soft: rgba(15, 159, 110, 0.11);
+    --amber: #c27803;
+    --amber-soft: rgba(245, 158, 11, 0.13);
+    --red: #dc2626;
+    --red-soft: rgba(220, 38, 38, 0.09);
+    --shadow: 0 18px 50px rgba(15, 23, 42, 0.07);
+    --shadow-sm: 0 4px 16px rgba(15, 23, 42, 0.05);
+    --radius: 20px;
+    --topbar-bg: rgba(255, 255, 255, 0.82);
+    --toast-bg: #111827;
+    --toast-text: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b1018;
+      --surface: #111827;
+      --surface-2: #161f2e;
+      --surface-3: #1c2738;
+      --text: #f3f4f6;
+      --text-2: #d1d5db;
+      --muted: #95a0b2;
+      --border: #263244;
+      --border-strong: #35445a;
+      --blue-soft: rgba(0, 174, 236, 0.15);
+      --pink-soft: rgba(251, 114, 153, 0.16);
+      --purple-soft: rgba(124, 92, 255, 0.18);
+      --green-soft: rgba(15, 159, 110, 0.18);
+      --amber-soft: rgba(245, 158, 11, 0.18);
+      --red-soft: rgba(220, 38, 38, 0.18);
+      --shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+      --shadow-sm: 0 6px 18px rgba(0, 0, 0, 0.25);
+      --topbar-bg: rgba(11, 16, 24, 0.8);
+      --toast-bg: #f3f4f6;
+      --toast-text: #111827;
+    }
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body.modal-open { overflow: hidden; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+  .page-bg {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(60rem 28rem at 8% -6%, rgba(0, 174, 236, 0.13), transparent 62%),
+      radial-gradient(46rem 26rem at 98% 2%, rgba(251, 114, 153, 0.13), transparent 62%),
+      radial-gradient(40rem 24rem at 50% 110%, rgba(124, 92, 255, 0.08), transparent 65%);
+  }
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--topbar-bg);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar-inner {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .brand-mark {
+    width: 40px;
+    height: 40px;
+    border-radius: 13px;
+    display: grid;
+    place-items: center;
+    flex: none;
+    background: linear-gradient(135deg, #00aeec 0%, #4f8df7 46%, #fb7299 100%);
+    color: #fff;
+    box-shadow: 0 8px 18px rgba(0, 174, 236, 0.24);
+  }
+  .brand-title { font-weight: 700; font-size: 15.5px; line-height: 1.3; letter-spacing: -0.01em; }
+  .brand-sub { font-size: 11.5px; color: var(--muted); line-height: 1.3; letter-spacing: 0.05em; }
+  .auth-area { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+  .auth-loading { color: var(--muted); font-size: 13px; }
+  .user-area { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .avatar {
+    width: 34px; height: 34px; border-radius: 50%;
+    object-fit: cover; flex: none;
+    background: var(--surface-3);
+    border: 1px solid var(--border);
+  }
+  .avatar-fallback {
+    width: 34px; height: 34px; border-radius: 50%;
+    display: grid; place-items: center; flex: none;
+    background: linear-gradient(135deg, var(--blue), var(--pink));
+    color: #fff; font-weight: 700; font-size: 14px;
+  }
+  .user-name {
+    font-size: 13.5px; font-weight: 600; max-width: 150px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .container { max-width: 1000px; margin: 0 auto; padding: 34px 24px 64px; }
+  .hero {
+    position: relative;
+    overflow: hidden;
+    padding: 38px 38px 30px;
+    border-radius: 26px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+  }
+  .hero::before {
+    content: "";
+    position: absolute;
+    width: 340px; height: 340px;
+    right: -120px; top: -160px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(251, 114, 153, 0.16), transparent 66%);
+    pointer-events: none;
+  }
+  .hero::after {
+    content: "";
+    position: absolute;
+    width: 280px; height: 280px;
+    left: -120px; bottom: -190px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(0, 174, 236, 0.14), transparent 66%);
+    pointer-events: none;
+  }
+  .hero > * { position: relative; z-index: 1; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.14em;
+    text-transform: uppercase; color: var(--blue-strong);
+  }
+  .eyebrow::before { content: ""; width: 18px; height: 2px; border-radius: 2px; background: currentColor; }
+  .hero h1 {
+    margin: 10px 0 12px;
+    font-size: clamp(26px, 4vw, 38px);
+    line-height: 1.24;
+    letter-spacing: -0.03em;
+    font-weight: 800;
+  }
+  .hero-desc { margin: 0; max-width: 640px; color: var(--muted); font-size: 15px; }
+  .url-form { display: flex; gap: 12px; margin-top: 24px; }
+  .url-input-wrap { position: relative; flex: 1; min-width: 0; }
+  .url-input-wrap svg {
+    position: absolute; left: 15px; top: 50%; transform: translateY(-50%);
+    width: 18px; height: 18px; color: var(--muted); pointer-events: none;
+  }
+  .url-input-wrap input {
+    width: 100%;
+    height: 50px;
+    padding: 0 16px 0 44px;
+    border-radius: 14px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-2);
+    outline: none;
+    font-size: 15px;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+  }
+  .url-input-wrap input::placeholder { color: var(--muted); opacity: 0.85; }
+  .url-input-wrap input:focus {
+    border-color: var(--blue);
+    background: var(--surface);
+    box-shadow: 0 0 0 4px var(--blue-soft);
+  }
+  .hero-meta {
+    display: flex; flex-wrap: wrap; gap: 8px 22px;
+    margin-top: 15px; color: var(--muted); font-size: 12.5px;
+  }
+  .hero-meta span { display: inline-flex; align-items: center; gap: 7px; }
+  .hero-meta span::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--green); }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 44px; padding: 0 18px;
+    border-radius: 13px; border: 1px solid transparent;
+    font-weight: 650; font-size: 14px; white-space: nowrap;
+    transition: transform 0.15s ease, box-shadow 0.18s ease, background 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+    user-select: none;
+  }
+  .btn:hover:not(:disabled) { transform: translateY(-1px); }
+  .btn:active:not(:disabled) { transform: translateY(0); }
+  .btn:disabled { opacity: 0.48; cursor: not-allowed; transform: none; box-shadow: none; }
+  .btn-primary {
+    color: #fff;
+    background: linear-gradient(135deg, var(--pink) 0%, #f45d8f 55%, #f0508a 100%);
+    box-shadow: 0 10px 22px rgba(251, 114, 153, 0.28);
+  }
+  .btn-primary:hover:not(:disabled) { box-shadow: 0 13px 28px rgba(251, 114, 153, 0.35); }
+  .btn-blue {
+    color: #fff;
+    background: linear-gradient(135deg, #00aeec 0%, #2e9df2 100%);
+    box-shadow: 0 10px 22px rgba(0, 174, 236, 0.25);
+  }
+  .btn-secondary {
+    background: var(--surface);
+    border-color: var(--border-strong);
+    color: var(--text-2);
+  }
+  .btn-secondary:hover:not(:disabled) { border-color: var(--blue); color: var(--blue-strong); background: var(--blue-soft); }
+  .btn-ghost { background: transparent; border-color: transparent; color: var(--muted); padding: 0 12px; min-height: 36px; }
+  .btn-ghost:hover:not(:disabled) { color: var(--red); background: var(--red-soft); }
+  .btn-small { min-height: 36px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
+  .btn-outline {
+    background: var(--surface);
+    border-color: var(--border-strong);
+    color: var(--text-2);
+    min-height: 38px; padding: 0 14px; font-size: 13px; border-radius: 11px;
+  }
+  .btn-outline:hover:not(:disabled) { border-color: var(--blue); color: var(--blue-strong); background: var(--blue-soft); }
+  .hero .btn-primary { height: 50px; padding: 0 24px; border-radius: 14px; flex: none; }
+  .alert {
+    margin-top: 18px; padding: 12px 16px;
+    border-radius: 13px; border: 1px solid rgba(220, 38, 38, 0.28);
+    background: var(--red-soft); color: var(--red);
+    font-size: 13.5px; line-height: 1.55;
+  }
+  .card {
+    margin-top: 20px; padding: 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+  }
+  #videoSection, #taskSection { scroll-margin-top: 84px; }
+  .video-head { display: flex; gap: 18px; align-items: flex-start; }
+  .video-cover {
+    width: 126px; height: 80px; flex: none;
+    border-radius: 13px; object-fit: cover;
+    background: linear-gradient(135deg, var(--surface-3), var(--surface-2));
+    border: 1px solid var(--border);
+  }
+  .video-cover-fallback {
+    width: 126px; height: 80px; flex: none;
+    border-radius: 13px; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--blue-soft), var(--pink-soft));
+    border: 1px solid var(--border); color: var(--blue-strong);
+  }
+  .video-info { min-width: 0; flex: 1; }
+  .video-title { margin: 0 0 6px; font-size: 19px; line-height: 1.4; font-weight: 750; letter-spacing: -0.01em; word-break: break-word; }
+  .video-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; color: var(--muted); font-size: 13px; }
+  .video-sub .dot { width: 3px; height: 3px; border-radius: 50%; background: var(--border-strong); }
+  .meta-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 9px; border-radius: 8px;
+    font-size: 12px; font-weight: 600;
+    background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2);
+  }
+  .chip.chip-blue { color: var(--blue-strong); background: var(--blue-soft); border-color: rgba(0, 174, 236, 0.22); }
+  .chip.chip-pink { color: var(--pink-strong); background: var(--pink-soft); border-color: rgba(251, 114, 153, 0.25); }
+  .chip.chip-green { color: var(--green); background: var(--green-soft); border-color: rgba(15, 159, 110, 0.22); }
+  .toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    margin: 20px 0 12px; padding: 12px 0;
+    border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+  }
+  .toolbar-left, .toolbar-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .check-label { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; font-weight: 600; cursor: pointer; user-select: none; padding: 4px 6px; }
+  input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--blue); cursor: pointer; margin: 0; }
+  .link-btn {
+    appearance: none; border: 0; background: transparent;
+    color: var(--muted); font-size: 13px; padding: 5px 9px; border-radius: 8px;
+  }
+  .link-btn:hover { color: var(--blue-strong); background: var(--blue-soft); }
+  .lang-select {
+    height: 40px; padding: 0 30px 0 12px;
+    border-radius: 11px; border: 1px solid var(--border-strong);
+    background: var(--surface-2);
+    font-size: 13.5px; font-weight: 550;
+    outline: none; cursor: pointer;
+  }
+  .lang-select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft); }
+  .page-list {
+    display: flex; flex-direction: column; gap: 8px;
+    max-height: 600px; overflow-y: auto; padding: 2px 4px 2px 2px;
+  }
+  .page-list::-webkit-scrollbar, .task-items::-webkit-scrollbar { width: 8px; }
+  .page-list::-webkit-scrollbar-thumb, .task-items::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 99px; }
+  .page-list::-webkit-scrollbar-track, .task-items::-webkit-scrollbar-track { background: transparent; }
+  .page-row {
+    display: grid; grid-template-columns: 22px 48px minmax(0, 1fr) auto;
+    gap: 12px; align-items: center;
+    padding: 12px 14px;
+    background: var(--surface-2);
+    border: 1px solid transparent;
+    border-radius: 14px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+  }
+  .page-row:hover { border-color: var(--border-strong); }
+  .page-row.selected { background: var(--blue-soft); border-color: rgba(0, 174, 236, 0.35); }
+  .page-row.selected:hover { border-color: rgba(0, 174, 236, 0.55); }
+  .page-no {
+    display: inline-grid; place-items: center;
+    min-height: 28px; padding: 2px 5px;
+    border-radius: 8px; background: var(--surface); border: 1px solid var(--border);
+    font-size: 12.5px; font-weight: 700; color: var(--blue-strong);
+    font-variant-numeric: tabular-nums;
+  }
+  .page-main { min-width: 0; }
+  .page-title { font-size: 14px; font-weight: 600; line-height: 1.45; word-break: break-word; }
+  .page-meta { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 8px; border-radius: 999px;
+    font-size: 11.5px; font-weight: 600; line-height: 1.55;
+    border: 1px solid transparent;
+  }
+  .badge-zh { color: var(--blue-strong); background: var(--blue-soft); border-color: rgba(0, 174, 236, 0.22); }
+  .badge-en { color: var(--purple); background: var(--purple-soft); border-color: rgba(124, 92, 255, 0.22); }
+  .badge-other { color: var(--text-2); background: var(--surface-3); border-color: var(--border); }
+  .badge-muted { color: var(--muted); background: transparent; border: 1px dashed var(--border-strong); }
+  .badge-current { color: var(--pink-strong); background: var(--pink-soft); border-color: rgba(251, 114, 153, 0.28); }
+  .page-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .duration { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .list-tip { margin-top: 12px; color: var(--muted); font-size: 12.5px; }
+  .section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+  .section-head h2 { margin: 4px 0 0; font-size: 19px; line-height: 1.35; font-weight: 750; letter-spacing: -0.01em; }
+  .task-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .progress {
+    height: 9px; margin: 18px 0 12px;
+    border-radius: 999px; overflow: hidden; background: var(--surface-3);
+  }
+  .progress-bar {
+    width: 0%; height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--blue), #5b9dff 55%, var(--pink));
+    transition: width 0.35s ease;
+  }
+  .task-stats { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .stat {
+    display: inline-flex; align-items: baseline; gap: 5px;
+    padding: 6px 12px; border-radius: 10px;
+    background: var(--surface-2); border: 1px solid var(--border);
+    font-size: 12.5px; color: var(--muted);
+  }
+  .stat b { font-size: 15px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .stat.stat-success b { color: var(--green); }
+  .stat.stat-empty b { color: var(--amber); }
+  .stat.stat-failed b { color: var(--red); }
+  .task-items { display: flex; flex-direction: column; gap: 8px; max-height: 430px; overflow-y: auto; padding-right: 4px; }
+  .task-placeholder { padding: 18px; text-align: center; color: var(--muted); font-size: 13.5px; background: var(--surface-2); border-radius: 12px; }
+  .task-item {
+    display: flex; gap: 11px; align-items: flex-start;
+    padding: 11px 12px; border-radius: 13px;
+    background: var(--surface-2); border: 1px solid transparent;
+  }
+  .task-item[data-status="running"] { border-color: rgba(0, 174, 236, 0.28); background: var(--blue-soft); }
+  .task-item[data-status="error"] { border-color: rgba(220, 38, 38, 0.22); }
+  .task-icon {
+    width: 24px; height: 24px; border-radius: 50%; flex: none;
+    display: grid; place-items: center;
+    font-size: 12px; font-weight: 800; background: var(--surface-3); color: var(--muted);
+  }
+  .task-item[data-status="done"] .task-icon { background: var(--green-soft); color: var(--green); }
+  .task-item[data-status="empty"] .task-icon { background: var(--amber-soft); color: var(--amber); }
+  .task-item[data-status="error"] .task-icon { background: var(--red-soft); color: var(--red); }
+  .task-item[data-status="running"] .task-icon { background: var(--blue); color: #fff; animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 0.55; transform: scale(0.94); } 50% { opacity: 1; transform: scale(1); } }
+  .task-main { min-width: 0; flex: 1; }
+  .task-item-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .task-item-title { font-size: 13.5px; font-weight: 600; line-height: 1.45; word-break: break-word; }
+  .status-pill {
+    flex: none; padding: 2px 8px; border-radius: 999px;
+    font-size: 11.5px; font-weight: 650; line-height: 1.55; white-space: nowrap;
+    background: var(--surface-3); color: var(--muted);
+  }
+  .status-pill.done { background: var(--green-soft); color: var(--green); }
+  .status-pill.empty { background: var(--amber-soft); color: var(--amber); }
+  .status-pill.error { background: var(--red-soft); color: var(--red); }
+  .status-pill.running { background: var(--blue-soft); color: var(--blue-strong); }
+  .task-item-msg { margin-top: 3px; color: var(--muted); font-size: 12.5px; line-height: 1.5; word-break: break-word; }
+  .task-files { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+  .file-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 7px; border-radius: 7px;
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text-2); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px;
+    max-width: 100%; word-break: break-all;
+  }
+  .task-footer {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+    margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border);
+  }
+  .output-path { min-width: 0; flex: 1; font-size: 12.5px; color: var(--muted); }
+  .output-path span { display: block; margin-bottom: 2px; font-weight: 600; color: var(--text-2); }
+  .output-path code { color: var(--muted); word-break: break-all; font-size: 12px; }
+  footer { margin-top: 30px; text-align: center; color: var(--muted); font-size: 12px; }
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 60;
+    display: grid; place-items: center;
+    padding: 20px;
+    background: rgba(5, 10, 18, 0.58);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    animation: fade-in 0.18s ease;
+  }
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  .modal-card {
+    position: relative; width: min(410px, 100%);
+    padding: 28px 28px 24px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 24px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.3);
+    text-align: center;
+    animation: pop-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @keyframes pop-in { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+  .modal-close {
+    position: absolute; right: 14px; top: 14px;
+    width: 34px; height: 34px; border-radius: 50%;
+    border: 0; background: transparent; color: var(--muted);
+    display: grid; place-items: center; font-size: 22px; line-height: 1;
+  }
+  .modal-close:hover { background: var(--surface-3); color: var(--text); }
+  .modal-card h2 { margin: 0 0 4px; font-size: 21px; font-weight: 750; letter-spacing: -0.01em; }
+  .modal-sub { margin: 0; color: var(--muted); font-size: 13px; }
+  .qr-frame {
+    position: relative; width: 244px; height: 244px;
+    margin: 20px auto 14px; padding: 12px;
+    border-radius: 20px; border: 1px solid var(--border);
+    background: #fff;
+    display: grid; place-items: center;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+  }
+  .qr-frame img { display: block; width: 100%; height: 100%; border-radius: 8px; }
+  .qr-loading {
+    position: absolute; inset: 0;
+    display: grid; place-items: center;
+    border-radius: 20px; background: #fff;
+    color: #6b7280; font-size: 13px;
+  }
+  .qr-loading::before {
+    content: ""; width: 24px; height: 24px; margin-right: 8px;
+    border-radius: 50%; border: 3px solid #dbe3ef; border-top-color: #00aeec;
+    animation: spin 0.8s linear infinite;
+  }
+  .qr-loading { display: flex; align-items: center; justify-content: center; gap: 4px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .qr-status {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 24px; margin: 2px 0 4px;
+    color: var(--text-2); font-size: 13.5px; font-weight: 550;
+  }
+  .qr-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; }
+  .qr-status[data-kind="waiting"]::before { background: var(--blue); }
+  .qr-status[data-kind="scanned"]::before { background: var(--pink); animation: pulse 1.2s ease-in-out infinite; }
+  .qr-status[data-kind="success"] { color: var(--green); }
+  .qr-status[data-kind="success"]::before { background: var(--green); }
+  .qr-status[data-kind="error"] { color: var(--red); }
+  .qr-status[data-kind="error"]::before { background: var(--red); }
+  .modal-tip {
+    margin: 14px 0 0; padding-top: 14px; border-top: 1px solid var(--border);
+    color: var(--muted); font-size: 12px; line-height: 1.65;
+  }
+  .modal-tip code { color: var(--text-2); }
+  #qrRefreshBtn { margin-top: 8px; }
+  .toast {
+    position: fixed; right: 22px; bottom: 22px; z-index: 80;
+    max-width: min(380px, calc(100vw - 44px));
+    padding: 12px 16px; border-radius: 13px;
+    background: var(--toast-bg); color: var(--toast-text);
+    font-size: 13.5px; line-height: 1.5;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.24);
+    animation: toast-in 0.2s ease;
+  }
+  @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
+  }
+  @media (max-width: 720px) {
+    .topbar-inner { padding: 10px 16px; }
+    .brand-sub { display: none; }
+    .container { padding: 22px 16px 48px; }
+    .hero { padding: 26px 20px 22px; border-radius: 20px; }
+    .url-form { flex-direction: column; }
+    .hero .btn-primary { width: 100%; }
+    .card { padding: 18px 16px; border-radius: 18px; }
+    .video-head { gap: 13px; }
+    .video-cover, .video-cover-fallback { width: 96px; height: 64px; border-radius: 11px; }
+    .video-title { font-size: 16.5px; }
+    .toolbar { align-items: stretch; }
+    .toolbar-left, .toolbar-right { justify-content: space-between; }
+    .toolbar-right { width: 100%; }
+    .lang-select { flex: 1; min-width: 0; }
+    .page-list { max-height: 520px; }
+    .page-row { grid-template-columns: 22px 44px minmax(0, 1fr); padding: 11px 11px; gap: 9px; }
+    .page-side { grid-column: 3; flex-direction: row; align-items: center; justify-content: flex-start; }
+    .task-footer { align-items: stretch; }
+    .task-footer .btn { width: 100%; }
+    .user-name { max-width: 96px; }
+    .user-area .btn-ghost { padding: 0 8px; }
+    .toast { right: 14px; bottom: 14px; }
+  }
+  @media (max-width: 420px) {
+    .hero h1 { font-size: 24px; }
+    .brand-title { font-size: 14px; }
+    .qr-frame { width: 220px; height: 220px; }
+  }
+</style>
+</head>
+<body>
+<div class="page-bg" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 7.5h16a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 19.5H4A1.5 1.5 0 0 1 2.5 18V9A1.5 1.5 0 0 1 4 7.5Z"/>
+          <path d="M8 7.5 10.5 5M16 7.5 13.5 5"/>
+          <path d="M9 11.5v3.5M15 11.5v3.5"/>
+        </svg>
+      </span>
+      <div>
+        <div class="brand-title">B站字幕批量下载</div>
+        <div class="brand-sub">LOCAL TOOL · SRT</div>
+      </div>
+    </div>
+    <div id="authArea" class="auth-area">
+      <span class="auth-loading">检查登录状态…</span>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <section class="hero">
+    <span class="eyebrow">批量 · 分集 · 字幕</span>
+    <h1>粘贴视频链接，把整门课的字幕打包带走</h1>
+    <p class="hero-desc">自动解析一个视频下的全部分集，任选需要的分集和语言，下载为可编辑的 SRT 字幕文件。</p>
+    <form id="parseForm" class="url-form" novalidate>
+      <div class="url-input-wrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+        </svg>
+        <input id="urlInput" type="text" inputmode="url" spellcheck="false" autocomplete="off"
+               placeholder="https://www.bilibili.com/video/BV1CBfiYfEnN/?p=2 或直接输入 BV 号"
+               aria-label="B 站视频链接或 BV 号">
+      </div>
+      <button type="submit" id="parseBtn" class="btn btn-primary">解析分集</button>
+    </form>
+    <div class="hero-meta">
+      <span>支持视频链接、BV 号和 b23.tv 短链</span>
+      <span>未登录也可获取 AI 字幕</span>
+      <span>登录后支持更多字幕并保持会话</span>
+    </div>
+  </section>
+
+  <div id="alert" class="alert" role="alert" hidden></div>
+
+  <section id="videoSection" class="card" hidden>
+    <div class="video-head">
+      <div id="coverBox"></div>
+      <div class="video-info">
+        <h2 id="videoTitle" class="video-title"></h2>
+        <div class="video-sub">
+          <span id="ownerName"></span>
+          <span class="dot" aria-hidden="true"></span>
+          <span id="pageCountText"></span>
+        </div>
+        <div id="videoMeta" class="meta-chips"></div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <label class="check-label">
+          <input type="checkbox" id="selectAll">
+          <span>全选</span>
+        </label>
+        <button type="button" id="clearSelection" class="link-btn">清空</button>
+        <button type="button" id="selectCurrent" class="link-btn">只选当前集</button>
+      </div>
+      <div class="toolbar-right">
+        <label for="langMode" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">字幕语言</label>
+        <select id="langMode" class="lang-select" aria-label="字幕语言">
+          <option value="zh">中文字幕（推荐）</option>
+          <option value="zh_en">中文字幕 + 英文</option>
+          <option value="all">全部语言</option>
+        </select>
+        <button type="button" id="downloadBtn" class="btn btn-blue">下载选中（0）</button>
+      </div>
+    </div>
+
+    <div id="pageList" class="page-list" role="group" aria-label="分集列表"></div>
+    <div class="list-tip">点击整行即可勾选／取消。字幕保存为 SRT，文件按分集和语言命名；同一分集有多条同语言字幕时会自动加序号。</div>
+  </section>
+
+  <section id="taskSection" class="card" hidden aria-live="polite">
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">下载任务</span>
+        <h2 id="taskTitle">准备下载…</h2>
+      </div>
+      <div class="task-actions">
+        <span id="taskStatusPill" class="status-pill running">进行中</span>
+      </div>
+    </div>
+    <div class="progress" role="progressbar" aria-label="下载进度" aria-valuemin="0" aria-valuemax="100" id="progressWrap">
+      <div id="progressBar" class="progress-bar"></div>
+    </div>
+    <div class="task-stats">
+      <span class="stat stat-success"><b id="statSuccess">0</b> 已保存</span>
+      <span class="stat stat-empty"><b id="statEmpty">0</b> 无匹配字幕</span>
+      <span class="stat stat-failed"><b id="statFailed">0</b> 失败</span>
+      <span class="stat"><b id="statDone">0</b> / <span id="statTotal">0</span> 已处理</span>
+    </div>
+    <div id="taskItems" class="task-items">
+      <div class="task-placeholder">正在解析视频并准备任务…</div>
+    </div>
+    <div class="task-footer">
+      <div class="output-path">
+        <span>输出目录</span>
+        <code id="outputPath">—</code>
+      </div>
+      <button type="button" id="openFolderBtn" class="btn btn-secondary" disabled>打开输出文件夹</button>
+    </div>
+  </section>
+
+  <footer>本地运行 · 登录态仅保存在本机 <code>data/session.json</code> · 可随时退出登录</footer>
+</main>
+
+<div id="qrModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="qrTitle" hidden>
+  <div class="modal-card">
+    <button type="button" id="qrClose" class="modal-close" aria-label="关闭">×</button>
+    <h2 id="qrTitle">扫码登录 B 站</h2>
+    <p class="modal-sub">打开哔哩哔哩 App，使用“扫一扫”扫描下方二维码</p>
+    <div class="qr-frame">
+      <img id="qrImage" alt="B 站登录二维码" hidden>
+      <div id="qrLoading" class="qr-loading">正在生成二维码…</div>
+    </div>
+    <div id="qrStatus" class="qr-status" data-kind="waiting" role="status">准备中…</div>
+    <button type="button" id="qrRefreshBtn" class="btn btn-secondary btn-small" hidden>刷新二维码</button>
+    <p class="modal-tip">
+      登录信息只保存在本机 <code>data/session.json</code>。<br>
+      程序会按需自动续期；可随时在右上角退出并清除会话。
+    </p>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script>
+(function () {
+  "use strict";
+
+  const $ = (selector, root) => (root || document).querySelector(selector);
+  const els = {
+    authArea: $("#authArea"),
+    parseForm: $("#parseForm"),
+    urlInput: $("#urlInput"),
+    parseBtn: $("#parseBtn"),
+    alert: $("#alert"),
+    videoSection: $("#videoSection"),
+    coverBox: $("#coverBox"),
+    videoTitle: $("#videoTitle"),
+    ownerName: $("#ownerName"),
+    pageCountText: $("#pageCountText"),
+    videoMeta: $("#videoMeta"),
+    selectAll: $("#selectAll"),
+    clearSelection: $("#clearSelection"),
+    selectCurrent: $("#selectCurrent"),
+    langMode: $("#langMode"),
+    downloadBtn: $("#downloadBtn"),
+    pageList: $("#pageList"),
+    taskSection: $("#taskSection"),
+    taskTitle: $("#taskTitle"),
+    taskStatusPill: $("#taskStatusPill"),
+    progressWrap: $("#progressWrap"),
+    progressBar: $("#progressBar"),
+    statSuccess: $("#statSuccess"),
+    statEmpty: $("#statEmpty"),
+    statFailed: $("#statFailed"),
+    statDone: $("#statDone"),
+    statTotal: $("#statTotal"),
+    taskItems: $("#taskItems"),
+    outputPath: $("#outputPath"),
+    openFolderBtn: $("#openFolderBtn"),
+    qrModal: $("#qrModal"),
+    qrClose: $("#qrClose"),
+    qrImage: $("#qrImage"),
+    qrLoading: $("#qrLoading"),
+    qrStatus: $("#qrStatus"),
+    qrRefreshBtn: $("#qrRefreshBtn"),
+    toast: $("#toast")
+  };
+
+  const state = {
+    me: { loggedIn: false, user: null },
+    video: null,
+    selected: new Set(),
+    parsing: false,
+    loggingOut: false,
+    taskRunning: false,
+    taskId: null,
+    taskTimer: null,
+    qr: { active: false, session: 0, key: "", timer: null }
+  };
+
+  let toastTimer = null;
+
+  // ------------------------------------------------------------------
+  // 基础工具
+  // ------------------------------------------------------------------
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+
+  function showAlert(message) {
+    els.alert.textContent = message;
+    els.alert.hidden = false;
+  }
+
+  function hideAlert() {
+    els.alert.hidden = true;
+    els.alert.textContent = "";
+  }
+
+  function toast(message, kind) {
+    els.toast.textContent = message;
+    els.toast.dataset.kind = kind || "info";
+    els.toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { els.toast.hidden = true; }, 3600);
+  }
+
+  async function api(path, options) {
+    const opts = Object.assign({}, options || {});
+    if (opts.body !== undefined && opts.body !== null && typeof opts.body !== "string") {
+      opts.headers = Object.assign({ "Content-Type": "application/json" }, opts.headers || {});
+      opts.body = JSON.stringify(opts.body);
+    }
+    let response;
+    try {
+      response = await fetch(path, opts);
+    } catch (error) {
+      throw new Error("无法连接本地服务，请确认程序仍在运行");
+    }
+    let data = null;
+    try {
+      data = await response.json();
+    } catch (error) {
+      throw new Error("服务返回异常（HTTP " + response.status + "）");
+    }
+    if (!response.ok) {
+      throw new Error((data && data.error) ? data.error : ("请求失败（HTTP " + response.status + "）"));
+    }
+    return data;
+  }
+
+  function formatDuration(seconds) {
+    const total = Math.max(0, Math.floor(Number(seconds) || 0));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    const mm = String(m).padStart(2, "0");
+    const ss = String(s).padStart(2, "0");
+    return h > 0 ? (h + ":" + mm + ":" + ss) : (mm + ":" + ss);
+  }
+
+  function safeImageUrl(url) {
+    const value = String(url || "").trim();
+    if (!value) return "";
+    if (value.startsWith("//")) return "https:" + value;
+    if (value.startsWith("http://") || value.startsWith("https://")) return value;
+    return "";
+  }
+
+  function makeAvatar(user, sizeClass) {
+    const face = safeImageUrl(user && user.face);
+    const name = String((user && user.uname) || "B站用户");
+    if (face) {
+      const img = document.createElement("img");
+      img.className = "avatar" + (sizeClass ? " " + sizeClass : "");
+      img.alt = "";
+      img.referrerPolicy = "no-referrer";
+      img.src = face;
+      img.addEventListener("error", () => {
+        const fallback = el("span", "avatar-fallback" + (sizeClass ? " " + sizeClass : ""), name.slice(0, 1).toUpperCase());
+        img.replaceWith(fallback);
+      });
+      return img;
+    }
+    return el("span", "avatar-fallback" + (sizeClass ? " " + sizeClass : ""), name.slice(0, 1).toUpperCase());
+  }
+
+  // ------------------------------------------------------------------
+  // 登录状态
+  // ------------------------------------------------------------------
+  async function refreshMe(force) {
+    try {
+      const data = await api("/api/me" + (force ? "?force=1" : ""));
+      state.me = { loggedIn: !!data.logged_in, user: data.user || null };
+      renderAuth();
+      if (data.expired && force) toast(data.message || "登录状态已失效，请重新扫码", "warn");
+      return data;
+    } catch (error) {
+      state.me = { loggedIn: false, user: null };
+      renderAuth();
+      return null;
+    }
+  }
+
+  function renderAuth() {
+    els.authArea.replaceChildren();
+    if (state.me.loggedIn && state.me.user) {
+      const area = el("div", "user-area");
+      area.appendChild(makeAvatar(state.me.user));
+      const nameWrap = el("div");
+      const name = el("div", "user-name", state.me.user.uname || "B站用户");
+      name.title = state.me.user.uname || "";
+      nameWrap.appendChild(name);
+      area.appendChild(nameWrap);
+      const logoutBtn = el("button", "btn btn-ghost btn-small", "退出登录");
+      logoutBtn.type = "button";
+      logoutBtn.addEventListener("click", () => handleLogout(logoutBtn));
+      area.appendChild(logoutBtn);
+      els.authArea.appendChild(area);
+    } else {
+      const loginBtn = el("button", "btn btn-outline");
+      loginBtn.type = "button";
+      loginBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 18h3v3h-3z"/></svg><span>扫码登录</span>';
+      loginBtn.addEventListener("click", openQrModal);
+      els.authArea.appendChild(loginBtn);
+    }
+  }
+
+  async function handleLogout(button) {
+    if (state.loggingOut) return;
+    if (!window.confirm("退出后会清除本机保存的登录 Cookie，确定退出登录吗？")) return;
+    state.loggingOut = true;
+    button.disabled = true;
+    button.textContent = "退出中…";
+    try {
+      const result = await api("/api/auth/logout", { method: "POST" });
+      state.me = { loggedIn: false, user: null };
+      renderAuth();
+      toast(result.message || "已退出登录", "ok");
+    } catch (error) {
+      toast(error.message, "error");
+      button.disabled = false;
+      button.textContent = "退出登录";
+    } finally {
+      state.loggingOut = false;
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // 扫码登录弹窗
+  // ------------------------------------------------------------------
+  function setQrStatus(kind, message) {
+    els.qrStatus.dataset.kind = kind;
+    els.qrStatus.textContent = message;
+  }
+
+  function openQrModal() {
+    state.qr.active = true;
+    state.qr.session += 1;
+    clearTimeout(state.qr.timer);
+    els.qrModal.hidden = false;
+    document.body.classList.add("modal-open");
+    els.qrClose.focus();
+    loadQrCode();
+  }
+
+  function closeQrModal() {
+    state.qr.active = false;
+    state.qr.session += 1;
+    clearTimeout(state.qr.timer);
+    els.qrModal.hidden = true;
+    document.body.classList.remove("modal-open");
+  }
+
+  async function loadQrCode() {
+    const session = ++state.qr.session;
+    clearTimeout(state.qr.timer);
+    els.qrImage.hidden = true;
+    els.qrImage.removeAttribute("src");
+    els.qrLoading.hidden = false;
+    els.qrRefreshBtn.hidden = true;
+    setQrStatus("waiting", "正在生成二维码…");
+    try {
+      const data = await api("/api/auth/qr", { method: "POST" });
+      if (!state.qr.active || session !== state.qr.session) return;
+      state.qr.key = data.key;
+      els.qrImage.src = data.qr_svg;
+      els.qrImage.hidden = false;
+      els.qrLoading.hidden = true;
+      setQrStatus("waiting", "请使用哔哩哔哩 App 扫码");
+      scheduleQrPoll(session, 1800);
+    } catch (error) {
+      if (!state.qr.active || session !== state.qr.session) return;
+      els.qrLoading.hidden = true;
+      setQrStatus("error", error.message);
+      els.qrRefreshBtn.hidden = false;
+    }
+  }
+
+  function scheduleQrPoll(session, delay) {
+    clearTimeout(state.qr.timer);
+    state.qr.timer = setTimeout(() => pollQr(session), delay);
+  }
+
+  async function pollQr(session) {
+    if (!state.qr.active || session !== state.qr.session || !state.qr.key) return;
+    try {
+      const data = await api("/api/auth/qr/status?key=" + encodeURIComponent(state.qr.key));
+      if (!state.qr.active || session !== state.qr.session) return;
+      if (data.status === "success") {
+        clearTimeout(state.qr.timer);
+        setQrStatus("success", data.verified ? "登录成功，正在同步账号信息…" : "扫码成功，正在同步账号信息…");
+        await refreshMe(true);
+        toast("登录成功", "ok");
+        setTimeout(() => {
+          if (state.qr.active && state.qr.session === session) closeQrModal();
+        }, 650);
+        return;
+      }
+      if (data.status === "expired") {
+        setQrStatus("error", data.message || "二维码已过期，请刷新");
+        els.qrRefreshBtn.hidden = false;
+        return;
+      }
+      if (data.status === "scanned") {
+        setQrStatus("scanned", data.message || "已扫码，请在手机端确认登录");
+        scheduleQrPoll(session, 1500);
+        return;
+      }
+      if (data.status === "waiting") {
+        setQrStatus("waiting", data.message || "等待扫码");
+        scheduleQrPoll(session, 2000);
+        return;
+      }
+      setQrStatus("error", data.message || "登录失败，请刷新二维码");
+      els.qrRefreshBtn.hidden = false;
+    } catch (error) {
+      if (!state.qr.active || session !== state.qr.session) return;
+      setQrStatus("waiting", "网络波动，重试中…");
+      scheduleQrPoll(session, 2500);
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // 视频解析与分集选择
+  // ------------------------------------------------------------------
+  function trackBadgeClass(track) {
+    const lan = String(track.lan || "").toLowerCase();
+    let base = lan.startsWith("ai-") ? lan.slice(3) : lan;
+    base = base.split(/[-_]/)[0];
+    if (base === "zh") return "badge badge-zh";
+    if (base === "en") return "badge badge-en";
+    return "badge badge-other";
+  }
+
+  function renderCover(video) {
+    els.coverBox.replaceChildren();
+    const coverUrl = safeImageUrl(video.cover);
+    if (!coverUrl) {
+      const fallback = el("div", "video-cover-fallback");
+      fallback.innerHTML = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="m10 9.5 4.5 2.5L10 14.5z"/></svg>';
+      els.coverBox.appendChild(fallback);
+      return;
+    }
+    const img = document.createElement("img");
+    img.className = "video-cover";
+    img.alt = "";
+    img.referrerPolicy = "no-referrer";
+    img.src = coverUrl;
+    img.addEventListener("error", () => {
+      img.replaceWith(el("div", "video-cover-fallback", "B 站视频"));
+    });
+    els.coverBox.appendChild(img);
+  }
+
+  function createPageRow(page, currentPage) {
+    const row = el("label", "page-row selected");
+    row.dataset.page = String(page.page);
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.className = "page-check";
+    checkbox.checked = true;
+    checkbox.dataset.page = String(page.page);
+    checkbox.setAttribute("aria-label", "选择 P" + page.page + " " + (page.title || ""));
+    row.appendChild(checkbox);
+
+    row.appendChild(el("span", "page-no", "P" + page.page));
+
+    const main = el("div", "page-main");
+    main.appendChild(el("div", "page-title", page.title || ("第 " + page.page + " 集")));
+
+    const meta = el("div", "page-meta");
+    const tracks = Array.isArray(page.tracks) ? page.tracks : [];
+    if (tracks.length) {
+      const seen = new Set();
+      let shown = 0;
+      const trackNote = page.track_note || "";
+      for (const track of tracks) {
+        const label = track.lan_doc || track.lan || "字幕";
+        const key = String(track.lan || "") + "|" + label;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        if (shown >= 4) continue;
+        const badge = el("span", trackBadgeClass(track), label);
+        badge.title = [track.lan, track.source, track.verified_by, trackNote].filter(Boolean).join(" · ");
+        meta.appendChild(badge);
+        shown += 1;
+      }
+      if (seen.size > shown) {
+        const more = el("span", "badge badge-other", "+" + (seen.size - shown));
+        more.title = "还有更多字幕轨道，下载时按语言筛选";
+        meta.appendChild(more);
+      }
+    } else {
+      const empty = el("span", "badge badge-muted", "未发现字幕");
+      empty.title = page.track_note || "当前视频没有可用字幕";
+      meta.appendChild(empty);
+    }
+    main.appendChild(meta);
+    row.appendChild(main);
+
+    const side = el("div", "page-side");
+    if (page.page === currentPage) {
+      side.appendChild(el("span", "badge badge-current", "当前 P" + currentPage));
+    }
+    side.appendChild(el("span", "duration", formatDuration(page.duration)));
+    row.appendChild(side);
+    return row;
+  }
+
+  function renderVideo(video) {
+    state.video = video;
+    state.selected = new Set((video.pages || []).map((page) => Number(page.page)));
+
+    els.videoTitle.textContent = video.title || "未命名视频";
+    els.ownerName.textContent = "UP：" + ((video.owner && video.owner.name) || "未知");
+    els.pageCountText.textContent = "共 " + (video.page_count || (video.pages || []).length) + " 个分集";
+
+    renderCover(video);
+
+    els.videoMeta.replaceChildren();
+    els.videoMeta.appendChild(el("span", "chip chip-blue", video.bvid || ""));
+    els.videoMeta.appendChild(el("span", "chip chip-pink", "链接当前 P" + (video.current_page || 1)));
+    els.videoMeta.appendChild(el("span", "chip", "已选 0 集"));
+
+    els.pageList.replaceChildren();
+    const pages = (video.pages || []).slice().sort((a, b) => Number(a.page) - Number(b.page));
+    for (const page of pages) {
+      els.pageList.appendChild(createPageRow(page, video.current_page));
+    }
+    els.selectCurrent.textContent = "只选当前 P" + (video.current_page || 1);
+    els.videoSection.hidden = false;
+    syncSelectionUI();
+  }
+
+  function syncSelectionUI() {
+    const checks = Array.from(els.pageList.querySelectorAll(".page-check"));
+    let count = 0;
+    for (const checkbox of checks) {
+      const page = Number(checkbox.dataset.page);
+      if (checkbox.checked) {
+        state.selected.add(page);
+        count += 1;
+      } else {
+        state.selected.delete(page);
+      }
+      const row = checkbox.closest(".page-row");
+      if (row) row.classList.toggle("selected", checkbox.checked);
+    }
+    const total = checks.length;
+    els.selectAll.checked = total > 0 && count === total;
+    els.selectAll.indeterminate = count > 0 && count < total;
+    els.downloadBtn.textContent = "下载选中（" + count + "）";
+    els.downloadBtn.disabled = count === 0 || state.taskRunning;
+    if (state.video) {
+      const chips = els.videoMeta.querySelectorAll(".chip");
+      if (chips.length >= 3) chips[2].textContent = "已选 " + count + " / " + total + " 集";
+    }
+  }
+
+  async function handleParse(event) {
+    event.preventDefault();
+    const url = els.urlInput.value.trim();
+    if (!url) {
+      showAlert("请先粘贴 B 站视频链接或输入 BV 号");
+      els.urlInput.focus();
+      return;
+    }
+    if (state.parsing) return;
+    state.parsing = true;
+    els.parseBtn.disabled = true;
+    els.parseBtn.textContent = "解析中…";
+    hideAlert();
+    try {
+      const video = await api("/api/parse", { method: "POST", body: { url: url } });
+      renderVideo(video);
+      toast("识别到 " + video.page_count + " 个分集", "ok");
+      els.videoSection.scrollIntoView({ behavior: "smooth", block: "start" });
+    } catch (error) {
+      showAlert(error.message);
+    } finally {
+      state.parsing = false;
+      els.parseBtn.disabled = false;
+      els.parseBtn.textContent = "解析分集";
+      syncSelectionUI();
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // 下载任务
+  // ------------------------------------------------------------------
+  function setDownloadBusy(busy) {
+    state.taskRunning = busy;
+    els.downloadBtn.disabled = busy || state.selected.size === 0;
+    if (!busy && state.video) {
+      els.downloadBtn.textContent = "下载选中（" + state.selected.size + "）";
+    }
+  }
+
+  async function handleDownload() {
+    if (!state.video) return;
+    if (state.selected.size === 0) {
+      toast("请至少选择一个分集", "warn");
+      return;
+    }
+    if (state.taskRunning) return;
+    hideAlert();
+    setDownloadBusy(true);
+
+    els.taskSection.hidden = false;
+    els.taskTitle.textContent = "正在创建下载任务…";
+    els.taskStatusPill.textContent = "进行中";
+    els.taskStatusPill.className = "status-pill running";
+    els.taskItems.replaceChildren(el("div", "task-placeholder", "正在解析视频并准备任务…"));
+    els.progressBar.style.width = "0%";
+    els.progressWrap.setAttribute("aria-valuenow", "0");
+    els.statSuccess.textContent = "0";
+    els.statEmpty.textContent = "0";
+    els.statFailed.textContent = "0";
+    els.statDone.textContent = "0";
+    els.statTotal.textContent = String(state.selected.size);
+    els.outputPath.textContent = "—";
+    els.openFolderBtn.disabled = true;
+
+    const pages = Array.from(state.selected).sort((a, b) => a - b);
+    try {
+      const result = await api("/api/download", {
+        method: "POST",
+        body: {
+          bvid: state.video.bvid,
+          pages: pages,
+          lang_mode: els.langMode.value
+        }
+      });
+      state.taskId = result.task_id;
+      els.taskSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      pollTask();
+    } catch (error) {
+      setDownloadBusy(false);
+      els.taskTitle.textContent = "任务启动失败";
+      els.taskStatusPill.textContent = "失败";
+      els.taskStatusPill.className = "status-pill error";
+      els.taskItems.replaceChildren(el("div", "task-placeholder", error.message));
+      toast(error.message, "error");
+    }
+  }
+
+  async function pollTask() {
+    clearTimeout(state.taskTimer);
+    const taskId = state.taskId;
+    if (!taskId) return;
+    try {
+      const task = await api("/api/tasks/" + encodeURIComponent(taskId));
+      if (state.taskId !== taskId) return;
+      renderTask(task);
+      if (task.status === "completed" || task.status === "failed") {
+        setDownloadBusy(false);
+        if (task.status === "completed") {
+          const kind = task.failed > 0 ? "warn" : "ok";
+          toast("下载完成：成功 " + task.success + "，无匹配字幕 " + task.empty + "，失败 " + task.failed, kind);
+        } else {
+          toast(task.error || "下载任务失败", "error");
+        }
+        return;
+      }
+      state.taskTimer = setTimeout(pollTask, 900);
+    } catch (error) {
+      if (state.taskId !== taskId) return;
+      toast("获取进度失败，重试中…", "warn");
+      state.taskTimer = setTimeout(pollTask, 1800);
+    }
+  }
+
+  function taskItemStatusMeta(status) {
+    switch (status) {
+      case "running": return { label: "处理中", cls: "running", icon: "…" };
+      case "done": return { label: "已保存", cls: "done", icon: "✓" };
+      case "empty": return { label: "无字幕", cls: "empty", icon: "–" };
+      case "error": return { label: "失败", cls: "error", icon: "!" };
+      default: return { label: "等待中", cls: "pending", icon: "·" };
+    }
+  }
+
+  function renderTask(task) {
+    const statusMap = {
+      running: { text: "进行中", cls: "running" },
+      completed: { text: "已完成", cls: "done" },
+      failed: { text: "失败", cls: "error" }
+    };
+    const statusMeta = statusMap[task.status] || statusMap.running;
+    els.taskStatusPill.textContent = statusMeta.text;
+    els.taskStatusPill.className = "status-pill " + statusMeta.cls;
+
+    const videoTitle = task.video && task.video.title ? task.video.title : "";
+    if (task.status === "running") {
+      els.taskTitle.textContent = videoTitle ? ("正在下载：" + videoTitle) : "正在下载字幕…";
+    } else if (task.status === "completed") {
+      els.taskTitle.textContent = videoTitle ? ("下载完成：" + videoTitle) : "下载完成";
+    } else {
+      els.taskTitle.textContent = "下载失败";
+    }
+
+    const total = Number(task.total) || 0;
+    const done = Number(task.done) || 0;
+    let percent = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
+    if (task.status === "completed") percent = 100;
+    els.progressBar.style.width = percent + "%";
+    els.progressWrap.setAttribute("aria-valuenow", String(percent));
+
+    els.statSuccess.textContent = String(task.success || 0);
+    els.statEmpty.textContent = String(task.empty || 0);
+    els.statFailed.textContent = String(task.failed || 0);
+    els.statDone.textContent = String(done);
+    els.statTotal.textContent = String(total || (task.items ? Object.keys(task.items).length : 0));
+    els.outputPath.textContent = task.output_dir || "—";
+    els.openFolderBtn.disabled = !task.output_dir;
+
+    const itemsNode = els.taskItems;
+    const itemKeys = task.items ? Object.keys(task.items).sort((a, b) => Number(a) - Number(b)) : [];
+    if (!itemKeys.length) {
+      const placeholder = task.status === "failed"
+        ? el("div", "task-placeholder", task.error || "任务失败")
+        : el("div", "task-placeholder", "正在解析视频并准备任务…");
+      itemsNode.replaceChildren(placeholder);
+      return;
+    }
+
+    const fragment = document.createDocumentFragment();
+    for (const key of itemKeys) {
+      const item = task.items[key];
+      const status = item.status || "pending";
+      const meta = taskItemStatusMeta(status);
+      const row = el("div", "task-item");
+      row.dataset.status = status;
+
+      const icon = el("div", "task-icon", meta.icon);
+      row.appendChild(icon);
+
+      const main = el("div", "task-main");
+      const head = el("div", "task-item-head");
+      head.appendChild(el("div", "task-item-title", "P" + item.page + "  " + (item.title || "")));
+      head.appendChild(el("span", "status-pill " + meta.cls, meta.label));
+      main.appendChild(head);
+
+      if (item.message) {
+        main.appendChild(el("div", "task-item-msg", item.message));
+      }
+
+      const files = Array.isArray(item.files) ? item.files : [];
+      if (files.length) {
+        const filesWrap = el("div", "task-files");
+        for (const file of files) {
+          const chip = el("span", "file-chip", file.name || "字幕.srt");
+          if (file.lan_doc) chip.title = file.lan_doc + (file.cues ? " · " + file.cues + " 条" : "");
+          filesWrap.appendChild(chip);
+        }
+        main.appendChild(filesWrap);
+      }
+      row.appendChild(main);
+      fragment.appendChild(row);
+    }
+    itemsNode.replaceChildren(fragment);
+
+    if (task.status === "failed" && task.error) {
+      const errorNode = el("div", "task-placeholder", task.error);
+      itemsNode.prepend(errorNode);
+    }
+  }
+
+  async function handleOpenFolder() {
+    if (!state.taskId) return;
+    els.openFolderBtn.disabled = true;
+    try {
+      await api("/api/open-folder", { method: "POST", body: { task_id: state.taskId } });
+    } catch (error) {
+      toast(error.message, "error");
+    } finally {
+      if (state.taskId) els.openFolderBtn.disabled = false;
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // 事件绑定
+  // ------------------------------------------------------------------
+  els.parseForm.addEventListener("submit", handleParse);
+
+  els.pageList.addEventListener("change", (event) => {
+    const target = event.target;
+    if (target && target.classList && target.classList.contains("page-check")) {
+      syncSelectionUI();
+    }
+  });
+
+  els.selectAll.addEventListener("change", () => {
+    const checked = els.selectAll.checked;
+    for (const checkbox of els.pageList.querySelectorAll(".page-check")) {
+      checkbox.checked = checked;
+    }
+    syncSelectionUI();
+  });
+
+  els.clearSelection.addEventListener("click", () => {
+    for (const checkbox of els.pageList.querySelectorAll(".page-check")) {
+      checkbox.checked = false;
+    }
+    syncSelectionUI();
+  });
+
+  els.selectCurrent.addEventListener("click", () => {
+    const current = state.video ? Number(state.video.current_page) : 1;
+    for (const checkbox of els.pageList.querySelectorAll(".page-check")) {
+      checkbox.checked = Number(checkbox.dataset.page) === current;
+    }
+    syncSelectionUI();
+  });
+
+  els.downloadBtn.addEventListener("click", handleDownload);
+  els.openFolderBtn.addEventListener("click", handleOpenFolder);
+
+  els.qrClose.addEventListener("click", closeQrModal);
+  els.qrRefreshBtn.addEventListener("click", loadQrCode);
+  els.qrModal.addEventListener("click", (event) => {
+    if (event.target === els.qrModal) closeQrModal();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !els.qrModal.hidden) closeQrModal();
+  });
+
+  // 初始化
+  renderAuth();
+  refreshMe(false);
+})();
+</script>
+</body>
+</html>
