@@ -55,7 +55,7 @@ Referenced / adapted:
 ### WittF/bilibili-qr-login and Tsuk1ko/bilibili-qr-login (MIT)
 
 https://github.com/WittF/bilibili-qr-login
-https://github.com/Tsuk1ko/bilibili-qr-login
+https://github.com/Tsuk1ko/bilibili-qr-login (upstream repository no longer available)
 
 Referenced / adapted:
 

@@ -239,7 +239,7 @@ class LocalHTTPServer(ThreadingHTTPServer):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "bili-srt/1.0"
+    server_version = "bili-srt/1.0.0"
     protocol_version = "HTTP/1.1"
 
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002

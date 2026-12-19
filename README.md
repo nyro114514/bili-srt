@@ -1,109 +1,129 @@
-# B 站字幕批量下载
+# bili-srt v1.0.0
 
-一个轻量的本地 Python 工具：粘贴一个 B 站视频链接，自动解析该视频下的所有分集，勾选需要的分集和语言，批量下载字幕并保存为 SRT 文件。
+**English** | [**简体中文**](./README.zh-CN.md)
 
-## 功能
+![Version](https://img.shields.io/badge/version-1.0.0-blue)
+![License](https://img.shields.io/badge/license-MIT-green)
+![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
+![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 
-- **自动解析全部分集**：支持 `https://www.bilibili.com/video/BV.../?p=2` 这类多 P 视频链接，也支持直接输入 BV 号、`av` 号、`b23.tv` 短链。
-- **批量选择**：列出所有分集及可用的字幕语言，支持全选、清空、只选当前集、逐集勾选。
-- **语言筛选**：中文字幕（推荐）、中文字幕 + 英文、全部语言。
-- **扫码登录**：使用 B 站手机 App 扫码，登录状态持久化到本机 `data/session.json`；按需自动刷新 Cookie；右上角可随时退出登录。
-- **免登录兜底**：未登录时通过 B 站 `dm/view` 匿名通道获取已生成的 AI 字幕（例如示例视频的 21 个分集都有 `ai-zh`）。
-- **多策略容错**：登录态优先走 WBI 签名的 `player/wbi/v2`，失败或为空时降级到 `dm-view`、`web-view`，并对字幕 URL 做归属校验，避免拿到其他分 P / 其他视频的字幕。
-- **本地 Web 界面**：浏览器里操作，任务进度实时更新，完成后可一键打开输出文件夹。
+## Project Positioning
 
-## 快速开始
+bili-srt is a lightweight local Python tool that takes a Bilibili video link, resolves all pages of the video, lists available subtitle languages, and batch-downloads the selected subtitles as SRT files. It is built for users who want to archive subtitles for personal use without manually checking each page. A local browser UI drives the workflow, and multiple discovery strategies provide a fallback when you are not logged in.
 
-要求：Python 3.10+（Windows / macOS / Linux）。
+| Pain point | Solution |
+|---|---|
+| Multi-part videos have subtitles spread across pages | Resolves every page and lists subtitle tracks per page |
+| Logged-out users still want AI subtitles | Anonymous `dm/view` fallback plus login-aware strategies |
+| Subtitle files need consistent formatting | Sorts, deduplicates, and writes UTF-8 SRT files |
 
-### Windows（推荐）
+## Features
 
-双击运行：
+- **Automatic page resolution** — supports multi-part URLs such as `https://www.bilibili.com/video/BV.../?p=2`, plus BV IDs, `av` IDs, and `b23.tv` short links.
+- **Batch selection** — lists all pages and their subtitle languages; select all, clear, current page only, or toggle pages individually.
+- **Language filtering** — Chinese (recommended), Chinese + English, or all languages.
+- **QR login** — scan with the Bilibili mobile app; the session is persisted to `data/session.json`, cookies refresh as needed, and logout is available in the UI.
+- **Anonymous fallback** — uses the anonymous `dm/view` channel for available AI subtitles (for example `ai-zh`) when not logged in.
+- **Multi-strategy fallback** — tries the WBI-signed `player/wbi/v2` endpoint when logged in, then falls back to `dm-view` and `web-view`; subtitle URLs from the `dm-view` path are checked for ownership so subtitles from another page or video are not accepted.
+- **Local web UI** — real-time task progress, language and page selection, and one-click open output folder.
 
-```bat
-run.bat
+## How It Works
+
+```text
+Video URL / BV ID
+    -> x/web-interface/view (resolve aid and pages[].cid)
+Subtitle track discovery (for each selected page)
+    ├─ 1. signed-wbi  /x/player/wbi/v2       requires login; WBI-signed; refreshes key and retries once on -352/-403/412
+    ├─ 2. dm-view     /x/v2/dm/view          anonymous; validates ai-zh subtitle URL ownership by aid+cid
+    └─ 3. web-view    /x/v2/subtitle/web/view  logged-in fallback; minimal Protobuf decoder
+    -> filter by language -> download subtitle JSON -> sort / dedupe -> write SRT
 ```
 
-脚本会在首次运行时自动安装唯一的依赖 `segno`，然后启动服务并自动打开浏览器。
+Core protocol logic lives in `bili.py`, the local server and routes in `app.py`, and the interface in `web/index.html`. The core depends only on the Python standard library; `segno` is used only to render the QR login URL as an SVG QR code.
 
-### 手动启动
+## Quick Start
+
+Requires Python 3.10+ (Windows, macOS, or Linux).
+
+Windows: double-click `run.bat` (on first run it installs the single dependency `segno`). Or run manually:
 
 ```bash
 python -m pip install -r requirements.txt
 python app.py
 ```
 
-默认地址：<http://127.0.0.1:8765>（仅本机可访问；端口被占用时会自动尝试后续端口）。
+Default address: `http://127.0.0.1:8765` (localhost only; if the port is busy, the next ports are tried automatically).
 
-可选参数：
-
-```bash
-python app.py --port 9000 --no-browser
-python app.py --download-dir D:/subtitles --data-dir D:/bili-session
-```
-
-## 使用步骤
-
-1. 打开页面，粘贴视频链接，例如：
-   `https://www.bilibili.com/video/BV1CBfiYfEnN/?p=2`
-2. 点击 **解析分集**，页面会列出这个视频下的所有分 P 和每个分集检测到的字幕语言。
-3. 勾选需要的分集（默认全选），选择语言筛选。
-4. 点击 **下载选中（N）**，等待任务完成。
-5. 字幕保存在 `downloads/<视频标题>_<BV>/` 目录下，文件名形如：
-   `P02_02 半导体二极管_ai-zh.srt`
-   点击任务底部的 **打开输出文件夹** 可以直接打开该目录。
-
-## 登录与退出
-
-- 点击右上角 **扫码登录**，用哔哩哔哩 App 扫描弹窗中的二维码并在手机上确认。
-- 登录成功后 Cookie 与 `refresh_token` 会写入 `data/session.json`，下次启动自动复用；程序会按需调用 B 站刷新接口续期（失败时保留当前会话）。
-- 点击右上角 **退出登录**：会调用 B 站 `passport.bilibili.com/login/exit/v2` 注销服务端会话，并删除本机会话文件。
-- 未登录时部分视频仍可下载 AI 字幕；登录后能获取人工 CC、更多语言以及登录用户可见的字幕，成功率更高。
-
-## 输出说明
-
-- 格式：SRT（UTF-8，无 BOM）。
-- 每个分集、每条命中的字幕轨道各保存一个文件；时间会排序并去除连续重复项。
-- 同一分集存在多条同语言字幕时会自动追加 `_2`、`_3` 后缀。
-- 文件名会过滤 Windows 不允许的字符并限制长度。
-- 重复下载会覆盖同名文件。
-
-## 工作方式
-
-```
-视频链接 / BV 号
-    ↓  x/web-interface/view（解析 aid、所有 pages[].cid）
-字幕轨道发现（每个选中的分集）
-    ├─ 1. signed-wbi   /x/player/wbi/v2    需要登录；WBI 签名，遇 -352/-403/412 刷新密钥重试一次
-    ├─ 2. dm-view      /x/v2/dm/view         匿名可用；对 ai-zh 字幕 URL 校验 aid+cid 归属
-    └─ 3. web-view     /x/v2/subtitle/web/view  登录后兜底；最小 Protobuf 解码
-    ↓
-按语言筛选 → 下载字幕 JSON → 排序 / 去重 → 写入 SRT
-```
-
-核心代码在 `bili.py`，本地服务与路由在 `app.py`，界面在 `web/index.html`。核心逻辑只依赖 Python 标准库；`segno` 仅用于把扫码登录 URL 渲染成 SVG 二维码。
-
-## 复用与致谢
-
-本项目的协议实现参考并移植了以下开源项目（详见 [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md)）：
-
-- [ymt200120/bili-subtitle](https://github.com/ymt200120/bili-subtitle)（MIT）：`dm-view` 匿名通道、字幕归属校验、Protobuf 解码、WBI 重试策略。
-- [lululu811/bilibili-subtitle-downloader](https://github.com/lululu811/bilibili-subtitle-downloader)：WBI 签名、SRT 转换、API fallback 思路。
-- [WittF/bilibili-qr-login](https://github.com/WittF/bilibili-qr-login) / [Tsuk1ko/bilibili-qr-login](https://github.com/Tsuk1ko/bilibili-qr-login)（MIT）：扫码登录流程与 buvid 获取。
-- bilibili-API-collect 镜像与协议笔记：WBI、Cookie 刷新、退出登录、字幕接口字段说明。
-
-## 局限
-
-- 仅支持普通投稿视频（`/video/BV...` 或 `av`），不支持番剧、课程、直播等特殊页面。
-- “所有分集”指当前视频投稿下的所有分 P；不会把所属 UP 主合集（`ugc_season`）里的其他视频混进来。
-- 只下载 B 站当前向该账号提供的字幕；如果视频本身没有 CC / AI 字幕，工具不会进行语音识别。
-- B 站接口可能随时调整；如遇风控（HTTP 412 / code -352），请稍后重试或扫码登录后再试。
-- 仅用于个人下载自己有权访问的字幕，请遵守 B 站用户协议并尊重 UP 主权益。
-
-## 测试
+Verify the installation:
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-测试覆盖 WBI 签名向量、字幕 URL 归属校验、Protobuf 解码、SRT 转换、Cookie 解析与持久化、语言筛选、文件名清洗，以及使用 Node.js 私钥验证 RSA-OAEP 加密实现（未安装 Node 时自动跳过该项）。
+Expected: all tests pass (the Node.js RSA-OAEP test is skipped automatically when Node.js is not installed).
+
+## Usage
+
+1. Open the page and paste a video link, for example `https://www.bilibili.com/video/BV1CBfiYfEnN/?p=2`.
+2. Click **解析分集** to list every page and the subtitle languages detected for each.
+3. Select the pages you want (all selected by default) and choose a language filter.
+4. Click **下载选中（N）** and wait for the task to finish.
+5. Subtitles are saved under `downloads/<video title>_<BV>/` with names like `P02_02 半导体二极管_ai-zh.srt`. The **打开输出文件夹** button opens that folder.
+
+**Output details**: SRT in UTF-8 without BOM; each matched subtitle track per page is saved as its own file; timestamps are sorted and consecutive duplicates are removed; duplicate same-language tracks on the same page get `_2`/`_3` suffixes; filenames are sanitized for Windows and length-limited; re-downloading overwrites same-named files.
+
+**Login and logout**: click **扫码登录** in the top-right corner and scan with the Bilibili app. On success, cookies and `refresh_token` are written to `data/session.json` and reused on the next launch; the app refreshes the session as needed and keeps the current session if refresh fails. **退出登录** calls the Bilibili logout endpoint and removes the local session file. Without login, some videos still provide AI subtitles; logging in enables manual CC, more languages, and subtitles visible to the logged-in account.
+
+## Configuration & CLI Options
+
+| Option | Default | Description |
+|---|---|---|
+| `--host` | `127.0.0.1` | Listen address (localhost by default) |
+| `--port` | `8765` | Listen port; automatically tries subsequent ports if busy |
+| `--no-browser` | off | Do not open the browser on startup |
+| `--data-dir` | `data/` | Session data directory |
+| `--download-dir` | `downloads/` | Subtitle output directory |
+| `--download-delay` | `0.25` | Delay in seconds between pages |
+
+`data/` and `downloads/` are ignored by Git. Runtime state is limited to the session file and downloaded subtitles.
+
+## File Structure
+
+```text
+bili-srt/
+├── app.py                  # local HTTP server, task manager, routes, CLI entry point
+├── bili.py                 # Bilibili client, protocol and SRT conversion logic
+├── web/index.html          # browser UI
+├── tests/test_bili.py      # unittest suite
+├── run.bat                 # Windows launcher (installs segno on first run)
+├── requirements.txt
+├── THIRD_PARTY_NOTICES.md  # third-party licenses and references
+├── README.md               # English (canonical)
+├── README.zh-CN.md         # Simplified Chinese
+├── MAINTENANCE.md          # maintainer and agent guide
+├── LICENSE                 # MIT
+└── .gitattributes
+```
+
+## Changelog
+
+### v1.0.0
+
+- **Added**: Initial public release with batch subtitle download, QR login, anonymous and logged-in fallback strategies, SRT export, and local web UI.
+
+## License
+
+MIT — see [LICENSE](./LICENSE). Third-party components and protocol references are listed in [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
+
+## Acknowledgements
+
+This project ports ideas and algorithms from the following open-source projects; see [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) for details and licenses:
+
+- [ymt200120/bili-subtitle](https://github.com/ymt200120/bili-subtitle) (MIT) — `dm-view` anonymous channel, subtitle URL ownership checks, Protobuf decoding, WBI retry behavior, SRT rounding.
+- [lululu811/bilibili-subtitle-downloader](https://github.com/lululu811/bilibili-subtitle-downloader) — WBI signing, SRT conversion shape, API fallback approach.
+- [WittF/bilibili-qr-login](https://github.com/WittF/bilibili-qr-login) and [Tsuk1ko/bilibili-qr-login](https://github.com/Tsuk1ko/bilibili-qr-login) (MIT; the original Tsuk1ko repository is no longer available) — QR login flow and `buvid` acquisition.
+- `bilibili-API-collect` mirrors/protocol notes — WBI, cookie refresh, logout, and subtitle API details.
+
+## Disclaimer
+
+This project is not affiliated with or endorsed by Bilibili. It only downloads subtitles that the current user is able to access; it performs no speech recognition. Use it only for personal downloads of content you have the right to access, respect Bilibili's terms and the rights of content authors, and note that Bilibili APIs may change at any time. The software is provided as-is without warranty.
